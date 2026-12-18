@@ -115,6 +115,16 @@ textarea.in{resize:vertical;line-height:1.5}
 .drop{display:grid;place-items:center;text-align:center;aspect-ratio:4/3;border-radius:10px;border:2px dashed var(--line);color:var(--mut);font-size:13px;padding:8px;cursor:pointer}
 .drop:hover,.drop.on{border-color:var(--sky);color:var(--sky)}
 #fWait{display:none}
+.att{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--bg)}
+.att .ic{flex:none;width:42px;height:42px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--k,#c7d3e3);color:#06192e}
+.att .nm{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.att .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.att .nm small{color:var(--mut);font-size:13px}
+.att button{flex:none;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:13px;font-weight:600}
+.att button:hover{border-color:var(--sky)}
+.att.up{color:var(--mut);font-size:14px}
+.adrop{display:grid;place-items:center;text-align:center;min-height:56px;border-radius:10px;border:2px dashed var(--line);color:var(--mut);font-size:13px;padding:8px;cursor:pointer}
+.adrop:hover,.adrop.on{border-color:var(--sky);color:var(--sky)}
 .res label{color:var(--ink)}
 .res.on .in{border-color:var(--done)}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
@@ -148,6 +158,10 @@ textarea.in{resize:vertical;line-height:1.5}
       <div class="shots" id="shots"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
     </div>
+    <div class="f"><label>Archivos adjuntos</label>
+      <div id="atts"></div>
+      <input type="file" id="afile" multiple hidden>
+    </div>
     <div class="f" id="fWait"><label for="f-espera">Esperando a…</label><input class="in" id="f-espera" autocomplete="off" placeholder="Quién tiene que responder y qué"></div>
     <div class="f res" id="fRes"><label for="f-resolucion">Cómo lo resolví</label><textarea class="in" id="f-resolucion" rows="5" placeholder="Pasos, comandos, a quién escalaste…"></textarea></div>
     <div class="foot"><span id="meta"></span><button id="del">Eliminar caso</button></div>
@@ -166,7 +180,7 @@ const FILTERS=[['abiertos','Abiertos',null],['pendiente','Pendientes','p'],['esp
 const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'};
 const cases=new Map(),urls=new Map();
 const ui={filter:'abiertos',q:'',open:null};
-let dir=null,shotsDir=null,ready=false,uploading=0,saveT=null,saving=false,again=false;
+let dir=null,shotsDir=null,attDir=null,attUp=0,ready=false,uploading=0,saveT=null,saving=false,again=false;
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);return dt.toLocaleDateString('es-AR',{day:'numeric',month:'short',year:y===new Date().getFullYear()?undefined:'numeric'})};
@@ -189,7 +203,7 @@ function match(c){
   if(['pendiente','esperando','resuelto'].includes(f)&&c.estado!==f)return false;
   if(!ui.q)return true;
   const q=ui.q.toLowerCase();
-  return [c.empresa,c.asunto,c.detalle,c.resolucion,c.espera].some(v=>(v||'').toLowerCase().includes(q));
+  return [c.empresa,c.asunto,c.detalle,c.resolucion,c.espera,...(c.adjuntos||[]).map(a=>a.nombre)].some(v=>(v||'').toLowerCase().includes(q));
 }
 function sorted(){
   return [...cases.values()].filter(match).sort((a,b)=>
@@ -216,10 +230,10 @@ function render(){
   }
   L.innerHTML=rows.map(c=>{
     const s=ST[c.estado]||ST.pendiente;
-    const desc=c.asunto||(c.detalle||'').split('\n').find(l=>l.trim())||(c.capturas?.length?'(solo capturas)':'Sin descripción');
+    const desc=c.asunto||(c.detalle||'').split('\n').find(l=>l.trim())||(c.capturas?.length?'(solo capturas)':c.adjuntos?.length?'(solo adjuntos)':'Sin descripción');
     const age=c.estado==='resuelto'?(c.resueltoEl?'resuelto '+ago(c.resueltoEl):''):ago(ageFrom(c));
-    const n=c.capturas?.length||0;
-    return `<button class="row ${s.c}${ui.open===c.id?' sel':''}" data-id="${esc(c.id)}"><span class="s"></span><span><span class="t"><b>${esc(c.empresa||'Sin empresa')}</b><span>${esc(fdate(c.fecha))}</span></span><span class="d">${esc(desc)}</span></span><span class="m"><span class="tag">${s.t}</span><span>${esc(age)}${n?' · '+n+(n>1?' capturas':' captura'):''}</span></span></button>`;
+    const n=c.capturas?.length||0,na=c.adjuntos?.length||0;
+    return `<button class="row ${s.c}${ui.open===c.id?' sel':''}" data-id="${esc(c.id)}"><span class="s"></span><span><span class="t"><b>${esc(c.empresa||'Sin empresa')}</b><span>${esc(fdate(c.fecha))}</span></span><span class="d">${esc(desc)}</span></span><span class="m"><span class="tag">${s.t}</span><span>${esc(age)}${n?' · '+n+(n>1?' capturas':' captura'):''}${na?' · '+na+(na>1?' adjuntos':' adjunto'):''}</span></span></button>`;
   }).join('');
 }
 
@@ -232,7 +246,7 @@ function fill(){
   $('#fWait').style.display=c.estado==='esperando'?'block':'none';
   $('#fRes').classList.toggle('on',c.estado==='resuelto');
   $('#meta').textContent='Creado '+new Date(c.creado).toLocaleDateString('es-AR')+(c.actualizado?' · editado '+new Date(c.actualizado).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'');
-  renderShots();
+  renderShots();renderAtts();
 }
 function renderShots(){
   const c=cases.get(ui.open);if(!c)return;
@@ -253,7 +267,7 @@ function openCase(id){
   ui.open=id;$('#main').classList.add('open');$('#del').classList.remove('sure');$('#del').textContent='Eliminar caso';
   setSave('');fill();render();
 }
-function isBlank(c){return !c.empresa&&!c.asunto&&!c.detalle&&!c.resolucion&&!c.espera&&!(c.capturas||[]).length}
+function isBlank(c){return !c.empresa&&!c.asunto&&!c.detalle&&!c.resolucion&&!c.espera&&!(c.capturas||[]).length&&!(c.adjuntos||[]).length}
 function closeCase(){
   const c=cases.get(ui.open);
   if(c&&isBlank(c))cases.delete(c.id);
@@ -261,7 +275,7 @@ function closeCase(){
 }
 function nuevo(extra){
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const c={id,empresa:'',fecha:today(),asunto:'',detalle:'',espera:'',estado:'pendiente',resolucion:'',capturas:[],creado:Date.now(),actualizado:Date.now(),resueltoEl:null,...extra};
+  const c={id,empresa:'',fecha:today(),asunto:'',detalle:'',espera:'',estado:'pendiente',resolucion:'',capturas:[],adjuntos:[],creado:Date.now(),actualizado:Date.now(),resueltoEl:null,...extra};
   cases.set(id,c);openCase(id);if(!isBlank(c))queue();
   setTimeout(()=>$('#f-empresa').focus(),30);
   return id;
@@ -273,6 +287,7 @@ async function writeFile(d,name,data){const fh=await d.getFileHandle(name,{creat
 async function load(){
   cases.clear();urls.clear();
   shotsDir=await dir.getDirectoryHandle('capturas',{create:true});
+  attDir=await dir.getDirectoryHandle('adjuntos',{create:true});
   let txt=null;
   try{txt=await (await (await dir.getFileHandle('casos.json')).getFile()).text()}catch(e){return}
   let arr;
@@ -282,7 +297,7 @@ async function load(){
     note('El archivo casos.json estaba dañado. Guardé una copia en la carpeta y arranqué una lista nueva.');
     return;
   }
-  for(const c of arr)if(c&&typeof c.id==='string')cases.set(c.id,{...c,capturas:Array.isArray(c.capturas)?c.capturas:[]});
+  for(const c of arr)if(c&&typeof c.id==='string')cases.set(c.id,{...c,capturas:Array.isArray(c.capturas)?c.capturas:[],adjuntos:Array.isArray(c.adjuntos)?c.adjuntos:[]});
   await writeFile(dir,'casos-respaldo.json',txt).catch(()=>{});
 }
 function queue(){if(ui.open)setSave('Guardando…');clearTimeout(saveT);saveT=setTimeout(flush,400)}
@@ -299,14 +314,61 @@ async function flush(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)flush()});
 addEventListener('beforeunload',e=>{if(saveT||saving){flush();e.preventDefault();e.returnValue=''}});
-async function trash(name){
+async function trash(name,d=shotsDir){
   if(!okName(name))return;
   try{
-    const f=await (await shotsDir.getFileHandle(name)).getFile();
-    const bin=await shotsDir.getDirectoryHandle('borradas',{create:true});
+    const f=await (await d.getFileHandle(name)).getFile();
+    const bin=await d.getDirectoryHandle(d===shotsDir?'borradas':'borrados',{create:true});
     await writeFile(bin,name,f);
-    await shotsDir.removeEntry(name);
+    await d.removeEntry(name);
   }catch(e){}
+}
+
+/* ---------- adjuntos (pdf, excel, word, txt, etc.) ---------- */
+const KIND={pdf:['PDF','#ff8fab'],doc:['WORD','#8fd3ff'],docx:['WORD','#8fd3ff'],rtf:['WORD','#8fd3ff'],odt:['WORD','#8fd3ff'],xls:['EXCEL','#9ee6c0'],xlsx:['EXCEL','#9ee6c0'],xlsm:['EXCEL','#9ee6c0'],csv:['CSV','#9ee6c0'],ods:['EXCEL','#9ee6c0'],txt:['TXT','#e6edf5'],log:['LOG','#e6edf5'],md:['TXT','#e6edf5'],zip:['ZIP','#ffd28f'],rar:['RAR','#ffd28f'],msg:['MAIL','#d8c2ff'],eml:['MAIL','#d8c2ff'],ppt:['PPT','#ffb38f'],pptx:['PPT','#ffb38f']};
+const VIEW={pdf:'application/pdf',txt:'text/plain;charset=utf-8',log:'text/plain;charset=utf-8',md:'text/plain;charset=utf-8',csv:'text/plain;charset=utf-8'};
+const extOf=n=>(String(n).split('.').pop()||'').toLowerCase();
+const fsize=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFixed(1).replace('.',',')+' MB';
+const safeName=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.-]+/g,'_').replace(/^\.+/,'').slice(-80)||'archivo';
+function renderAtts(){
+  const c=cases.get(ui.open);if(!c)return;
+  const a=(c.adjuntos||[]).filter(x=>okName(x.file)).map((x,i)=>{
+    const ext=extOf(x.nombre),[k,col]=KIND[ext]||[(ext||'ARCH').toUpperCase().slice(0,4),'#c7d3e3'];
+    return `<div class="att"><span class="ic" style="--k:${col}">${esc(k)}</span><span class="nm"><span title="${esc(x.nombre)}">${esc(x.nombre)}</span><small>${esc(fsize(x.tam||0))}</small></span><button data-ao="${i}">Abrir</button><button data-ad="${i}" aria-label="Guardar una copia de ${esc(x.nombre)}">Guardar</button><button data-ar="${i}" aria-label="Quitar ${esc(x.nombre)}">×</button></div>`;
+  }).join('');
+  const u=Array.from({length:attUp},()=>'<div class="att up">Guardando archivo…</div>').join('');
+  $('#atts').innerHTML=a+u+'<div class="adrop" id="adrop" role="button" tabindex="0">Arrastrá o elegí archivos: PDF, Excel, Word, TXT…</div>';
+}
+async function addAtts(id,files){
+  for(const f of files){
+    attUp++;if(ui.open===id)renderAtts();
+    try{
+      const name=id+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+'-'+safeName(f.name);
+      await writeFile(attDir,name,f);
+      const c=cases.get(id);if(c){c.adjuntos=[...(c.adjuntos||[]),{file:name,nombre:f.name||'archivo',tam:f.size,tipo:f.type||''}];touch(id)}
+    }catch(e){toast('No se pudo guardar '+(f.name||'el archivo')+': '+(e?.message||'error'))}
+    attUp--;if(ui.open===id)renderAtts();render();
+  }
+}
+async function openAtt(i,save){
+  const c=cases.get(ui.open),x=c?.adjuntos?.[i];if(!x||!okName(x.file))return;
+  let f;
+  try{f=await (await attDir.getFileHandle(x.file)).getFile()}catch(e){toast('No se encontró el archivo en la carpeta adjuntos');return}
+  const ext=extOf(x.nombre);
+  if(save&&'showSaveFilePicker' in window){
+    try{const h=await showSaveFilePicker({suggestedName:x.nombre});const w=await h.createWritable();await w.write(f);await w.close();toast('Copia guardada')}catch(e){if(e?.name!=='AbortError')toast('No se pudo guardar la copia')}
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([f],{type:VIEW[ext]||x.tipo||'application/octet-stream'}));
+  if(!save&&VIEW[ext]){const w=window.open(url,'_blank');if(w){setTimeout(()=>URL.revokeObjectURL(url),60000);return}}
+  const a=document.createElement('a');a.href=url;a.download=x.nombre;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  if(!save)toast('Se descargó '+x.nombre+': abrilo desde la barra de descargas');
+}
+function addAny(id,files){
+  const imgs=files.filter(f=>f.type.startsWith('image/')),docs=files.filter(f=>!f.type.startsWith('image/'));
+  if(imgs.length)addImgs(id,imgs);
+  if(docs.length)addAtts(id,docs);
 }
 
 /* ---------- capturas ---------- */
@@ -349,6 +411,16 @@ $('#shots').onclick=e=>{
 };
 $('#shots').onkeydown=e=>{if(e.target.id==='drop'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#file').click()}};
 $('#file').onchange=e=>{const fl=[...e.target.files];e.target.value='';if(ui.open&&fl.length)addImgs(ui.open,fl)};
+$('#atts').onclick=e=>{
+  const c=cases.get(ui.open);if(!c)return;
+  const t=e.target.closest('button,[role=button]');if(!t)return;
+  if(t.dataset.ao)return openAtt(+t.dataset.ao,false);
+  if(t.dataset.ad)return openAtt(+t.dataset.ad,true);
+  if(t.dataset.ar){const list=[...c.adjuntos];const [s]=list.splice(+t.dataset.ar,1);c.adjuntos=list;touch(c.id);renderAtts();render();if(s)trash(s.file,attDir);toast('Adjunto quitado (queda en adjuntos/borrados)');return}
+  if(t.id==='adrop')$('#afile').click();
+};
+$('#atts').onkeydown=e=>{if(e.target.id==='adrop'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#afile').click()}};
+$('#afile').onchange=e=>{const fl=[...e.target.files];e.target.value='';if(ui.open&&fl.length)addAny(ui.open,fl)};
 $('#lb').onclick=()=>$('#lb').classList.remove('on');
 $('#del').onclick=e=>{
   const b=e.currentTarget;
@@ -356,24 +428,26 @@ $('#del').onclick=e=>{
   const id=ui.open,c=cases.get(id);ui.open=null;$('#main').classList.remove('open');
   cases.delete(id);queue();render();
   for(const s of c?.capturas||[])trash(s.file);
-  toast('Caso eliminado (sus capturas quedan en capturas/borradas)');
+  for(const s of c?.adjuntos||[])trash(s.file,attDir);
+  toast('Caso eliminado (sus archivos quedan en las carpetas borradas)');
 };
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if($('#lb').classList.contains('on'))$('#lb').classList.remove('on');else if(ui.open)closeCase()}
 });
 document.addEventListener('paste',e=>{
   if(!ready)return;
-  const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));
+  const files=[...(e.clipboardData?.files||[])];
   const inField=/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'');
-  if(files.length){e.preventDefault();const id=ui.open||nuevo();addImgs(id,files);return}
+  if(files.length){e.preventDefault();const id=ui.open||nuevo();addAny(id,files);return}
   if(!ui.open&&!inField){const t=e.clipboardData?.getData('text/plain');if(t&&t.trim()){e.preventDefault();nuevo({detalle:t.trim()})}}
 });
-document.addEventListener('dragover',e=>{e.preventDefault();$('#drop')?.classList.add('on')});
-document.addEventListener('dragleave',()=>$('#drop')?.classList.remove('on'));
+document.addEventListener('dragover',e=>{e.preventDefault();const z=e.target.closest?.('#atts')?'#adrop':'#drop';$('#drop')?.classList.toggle('on',z==='#drop');$('#adrop')?.classList.toggle('on',z==='#adrop')});
+document.addEventListener('dragleave',()=>{$('#drop')?.classList.remove('on');$('#adrop')?.classList.remove('on')});
 document.addEventListener('drop',e=>{
-  e.preventDefault();$('#drop')?.classList.remove('on');if(!ready)return;
-  const fl=[...(e.dataTransfer?.files||[])].filter(f=>f.type.startsWith('image/'));
-  if(fl.length){const id=ui.open||nuevo();addImgs(id,fl)}
+  e.preventDefault();$('#drop')?.classList.remove('on');$('#adrop')?.classList.remove('on');if(!ready)return;
+  const fl=[...(e.dataTransfer?.files||[])];if(!fl.length)return;
+  const id=ui.open||nuevo();
+  if(e.target.closest?.('#atts'))addAtts(id,fl);else addAny(id,fl);
 });
 
 /* ---------- inicio: elegir carpeta / permiso ---------- */
@@ -396,7 +470,7 @@ async function pick(){
     await kvSet('dir',h);begin(h);
   }catch(e){if(e?.name!=='AbortError')toast('No se pudo usar esa carpeta: '+(e?.message||''))}
 }
-const firstTime=()=>gate('Elegí dónde guardar','Tus casos y capturas se guardan en una carpeta de tu PC. Te recomiendo crear una carpeta nueva, por ejemplo “MisCasos” en Documentos. Solo la elegís esta vez.',[['Elegir carpeta',pick,true]]);
+const firstTime=()=>gate('Elegí dónde guardar','Tus casos, capturas y archivos se guardan en una carpeta de tu PC. Te recomiendo crear una carpeta nueva, por ejemplo “MisCasos” en Documentos. Solo la elegís esta vez.',[['Elegir carpeta',pick,true]]);
 (async()=>{
   if(!('showDirectoryPicker' in window)){
     gate('Abrilo con Chrome o Edge','Este navegador no deja guardar en una carpeta de tu PC. Hacé clic derecho en el archivo › Abrir con › Google Chrome o Microsoft Edge.');

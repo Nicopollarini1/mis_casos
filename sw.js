@@ -1,6 +1,6 @@
 // Mis casos — service worker: permite abrir la app sin conexión.
 // Al cambiar archivos de la app, subí el número de VERSION para que se actualice.
-const VERSION = 'mis-casos-v1';
+const VERSION = 'mis-casos-v2';
 const SHELL = [
   './',
   './index.html',
