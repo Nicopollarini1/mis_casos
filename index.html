@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis casos</title>
+<meta name="theme-color" content="#0a2540">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--card:#10335a;--card2:#0d2c4f;--line:rgba(255,255,255,.13);--ink:#fff;--mut:#a9bfd9;--sky:#8fd3ff;--pink:#ff5c8a;--done:#c7d3e3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.p{--c:var(--pink)}.e{--c:var(--sky)}.r{--c:var(--done)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:20px clamp(16px,3vw,32px) 0;max-width:1400px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-weight:300;font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:600}
+.btn.main{background:var(--pink);border-color:var(--pink);color:#2a0612}
+.btn:hover{border-color:var(--sky)}
+.btn.main:hover{filter:brightness(1.08)}
+.hint{color:var(--mut);margin:6px 0 16px;font-size:15px}
+kbd{font:600 13px "Hanken Grotesk",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;display:flex;gap:8px;align-items:center;font-weight:500}
+.chip b{font-weight:700;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:#fff;color:var(--bg);border-color:#fff}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+#q{flex:1 1 200px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--card2);padding:0 16px;font-size:16px}
+#q::placeholder{color:var(--mut)}
+body:not(.ready) .needs{display:none!important}
+#gate{max-width:640px;margin:24px auto;padding:32px clamp(16px,3vw,32px);text-align:center}
+#gate h2{font-weight:300;font-size:clamp(26px,4vw,34px);line-height:1.1;margin:0 0 12px}
+#gate p{color:var(--mut);margin:0 0 20px}
+#gate .btn{margin:4px}
+body.ready #gate{display:none}
+#where{color:var(--mut);font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-6px 0 14px}
+#where code{color:var(--ink);font:13px "Hanken Grotesk",sans-serif;overflow-wrap:anywhere}
+#where button{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:13px;font-weight:600}
+#note{display:none;margin:12px 0 0;padding:10px 14px;border-radius:10px;background:rgba(255,92,138,.15);color:#ffd3df;font-size:15px}
+</style>
+<header>
+  <div class="top">
+    <h1>Mis casos</h1>
+    <div class="acts">
+      <button class="btn" id="install" hidden>Instalar app</button>
+      <button class="btn main needs" id="new">+ Nuevo caso</button>
+    </div>
+  </div>
+  <p class="hint needs">Pegá una captura o el texto que te mandaron con <kbd>Ctrl</kbd>+<kbd>V</kbd> y se crea el caso solo.</p>
+  <p id="where" class="needs">Se guarda en tu carpeta: <code id="path">MisCasos</code><button id="openDir">Cambiar carpeta</button></p>
+  <div class="bar needs">
+    <div class="chips" id="chips"></div>
+    <input id="q" type="search" placeholder="Buscar empresa, problema, solución…" autocomplete="off">
+  </div>
+  <p id="note"></p>
+</header>
+
+<style>
+main{max-width:1400px;margin:0 auto;padding:16px clamp(16px,3vw,32px) 40px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+main.open{grid-template-columns:minmax(0,1fr) minmax(0,520px)}
+#list{display:flex;flex-direction:column;gap:8px;align-content:start}
+.row{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:6px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px 14px 0;background:var(--card);border-radius:14px;border:1px solid transparent;overflow:hidden}
+.row:hover{border-color:var(--line)}
+.row.sel{border-color:var(--sky);background:#143c69}
+.row:focus-visible{outline:2px solid var(--sky)}
+.row .s{align-self:stretch;background:var(--c)}
+.row .t{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.row .t b{font-size:17px;font-weight:700}
+.row .t span{color:var(--mut);font-size:14px}
+.row .d{color:#dce7f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.row .m{display:flex;flex-direction:column;align-items:end;gap:4px;font-size:13px;color:var(--mut);text-align:end}
+.tag{font-size:13px;font-weight:700;color:var(--c);white-space:nowrap}
+.row.r .t b,.row.r .d{opacity:.7}
+.empty{padding:56px 24px;border:2px dashed var(--line);border-radius:18px;text-align:center;color:var(--mut)}
+.empty strong{display:block;color:var(--ink);font-size:22px;font-weight:600;margin-bottom:6px}
+@media(max-width:600px){.row{grid-template-columns:6px minmax(0,1fr)}.row .m{grid-column:2;flex-direction:row;align-items:center;gap:10px}}
+</style>
+
+<style>
+#ed{display:none;background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:20px;align-self:start;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+main.open #ed{display:block}
+.eh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.eh h2{margin:0;font-size:20px;font-weight:600}
+#saved{color:var(--mut);font-size:13px;margin-inline-start:auto}
+.x{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px}
+.seg button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:600;font-size:15px;line-height:1.15;padding:4px 6px}
+.seg button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#06192e}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut);margin:0 0 6px}
+.f{margin-bottom:16px}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px}
+.in{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px}
+textarea.in{resize:vertical;line-height:1.5}
+.in:focus{border-color:var(--sky);outline:none}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.shot{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.shot img{width:100%;height:100%;object-fit:cover;cursor:zoom-in;display:block}
+.shot button{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:8px;border:0;background:rgba(10,37,64,.85);font-weight:700}
+.shot.up{display:grid;place-items:center;color:var(--mut);font-size:13px}
+.drop{display:grid;place-items:center;text-align:center;aspect-ratio:4/3;border-radius:10px;border:2px dashed var(--line);color:var(--mut);font-size:13px;padding:8px;cursor:pointer}
+.drop:hover,.drop.on{border-color:var(--sky);color:var(--sky)}
+#fWait{display:none}
+.res label{color:var(--ink)}
+.res.on .in{border-color:var(--done)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+#del{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:#ffb3c6;font-weight:600}
+#del.sure{background:var(--pink);color:#2a0612;border-color:var(--pink)}
+@media(max-width:900px){main.open{grid-template-columns:minmax(0,1fr)}#ed{position:fixed;inset:0;max-height:none;border-radius:0;z-index:5;padding:16px}}
+#lb{position:fixed;inset:0;background:rgba(4,15,28,.92);display:none;place-items:center;z-index:9;padding:20px;cursor:zoom-out}
+#lb.on{display:grid}
+#lb img{max-width:100%;max-height:100%;border-radius:8px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:15px;display:none;z-index:10;max-width:calc(100% - 32px)}
+</style>
+
+<section id="gate"><h2 id="gT">Abriendo…</h2><p id="gP"></p><div id="gB"></div></section>
+<main id="main" class="needs">
+  <section id="list" aria-live="polite"></section>
+  <aside id="ed" aria-label="Editar caso">
+    <div class="eh"><h2>Caso</h2><span id="saved"></span><button class="x" id="close">Cerrar</button></div>
+    <div class="seg" id="seg">
+      <button class="p" data-st="pendiente" aria-pressed="false">Pendiente</button>
+      <button class="e" data-st="esperando" aria-pressed="false">Esperando respuesta</button>
+      <button class="r" data-st="resuelto" aria-pressed="false">Resuelto</button>
+    </div>
+    <div class="f two">
+      <div><label for="f-empresa">Empresa</label><input class="in" id="f-empresa" list="emps" autocomplete="off" placeholder="¿De qué empresa?"></div>
+      <div><label for="f-fecha">Fecha</label><input class="in" id="f-fecha" type="date"></div>
+    </div>
+    <datalist id="emps"></datalist>
+    <div class="f"><label for="f-asunto">Asunto</label><input class="in" id="f-asunto" autocomplete="off" placeholder="En pocas palabras"></div>
+    <div class="f"><label for="f-detalle">Qué pasó</label><textarea class="in" id="f-detalle" rows="5" placeholder="Pegá acá el mensaje o describí el problema"></textarea></div>
+    <div class="f"><label>Capturas</label>
+      <div class="shots" id="shots"></div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+    <div class="f" id="fWait"><label for="f-espera">Esperando a…</label><input class="in" id="f-espera" autocomplete="off" placeholder="Quién tiene que responder y qué"></div>
+    <div class="f res" id="fRes"><label for="f-resolucion">Cómo lo resolví</label><textarea class="in" id="f-resolucion" rows="5" placeholder="Pasos, comandos, a quién escalaste…"></textarea></div>
+    <div class="foot"><span id="meta"></span><button id="del">Eliminar caso</button></div>
+  </aside>
+</main>
+<div id="lb" role="dialog" aria-label="Captura ampliada"><img alt="Captura ampliada"></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={pendiente:{t:'Pendiente',c:'p'},esperando:{t:'Esperando respuesta',c:'e'},resuelto:{t:'Resuelto',c:'r'}};
+const ORDER={pendiente:0,esperando:1,resuelto:2};
+const FILTERS=[['abiertos','Abiertos',null],['pendiente','Pendientes','p'],['esperando','Esperando','e'],['resuelto','Resueltos','r'],['todos','Todos',null]];
+const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'};
+const cases=new Map(),urls=new Map();
+const ui={filter:'abiertos',q:'',open:null};
+let dir=null,shotsDir=null,ready=false,uploading=0,saveT=null,saving=false,again=false;
+
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);return dt.toLocaleDateString('es-AR',{day:'numeric',month:'short',year:y===new Date().getFullYear()?undefined:'numeric'})};
+const ago=ms=>{const d=Math.floor((Date.now()-ms)/864e5);return d<=0?'hoy':d===1?'hace 1 día':'hace '+d+' días'};
+const ageFrom=c=>{if(!c.fecha)return c.creado;const[y,m,d]=c.fecha.split('-').map(Number);return new Date(y,m-1,d).getTime()};
+const okName=n=>typeof n==='string'&&/^[\w.-]+$/.test(n)&&!n.startsWith('.');
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3600)};
+const note=t=>{const e=$('#note');e.textContent=t||'';e.style.display=t?'block':'none'};
+const setSave=t=>{$('#saved').textContent=t};
+
+/* ---------- recordar la carpeta elegida (IndexedDB del navegador) ---------- */
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('mis-casos',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function kvGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
+async function kvSet(k,v){try{const d=await idb();await new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r})}catch(e){}}
+
+/* ---------- lista ---------- */
+function match(c){
+  const f=ui.filter;
+  if(f==='abiertos'&&c.estado==='resuelto')return false;
+  if(['pendiente','esperando','resuelto'].includes(f)&&c.estado!==f)return false;
+  if(!ui.q)return true;
+  const q=ui.q.toLowerCase();
+  return [c.empresa,c.asunto,c.detalle,c.resolucion,c.espera].some(v=>(v||'').toLowerCase().includes(q));
+}
+function sorted(){
+  return [...cases.values()].filter(match).sort((a,b)=>
+    ui.filter==='todos'||ui.filter==='abiertos'?(ORDER[a.estado]-ORDER[b.estado])||((b.fecha||'').localeCompare(a.fecha||''))||(b.creado-a.creado)
+    :((b.fecha||'').localeCompare(a.fecha||''))||(b.creado-a.creado));
+}
+function renderChips(){
+  const all=[...cases.values()],n={abiertos:0,pendiente:0,esperando:0,resuelto:0,todos:all.length};
+  for(const c of all){n[c.estado]=(n[c.estado]||0)+1;if(c.estado!=='resuelto')n.abiertos++}
+  $('#chips').innerHTML=FILTERS.map(([k,t,cl])=>`<button class="chip ${cl||''}" data-f="${k}" aria-pressed="${ui.filter===k}">${cl?'<i></i>':''}${t} <b>${n[k]||0}</b></button>`).join('');
+  $('#emps').innerHTML=[...new Set(all.map(c=>(c.empresa||'').trim()).filter(Boolean))].sort().map(e=>`<option value="${esc(e)}">`).join('');
+  const open=all.filter(c=>c.estado!=='resuelto'&&!isBlank(c)).length;
+  document.title=(open?'('+open+') ':'')+'Mis casos';
+}
+function render(){
+  if(!ready)return;
+  renderChips();
+  const L=$('#list'),rows=sorted();
+  if(!rows.length){
+    L.innerHTML=cases.size&&(ui.q||ui.filter!=='todos')
+      ?`<div class="empty"><strong>Nada por acá</strong>${ui.q?'Ningún caso coincide con la búsqueda.':ui.filter==='abiertos'?'No tenés casos abiertos. Bien ahí.':'No hay casos con este estado.'}</div>`
+      :`<div class="empty"><strong>Todavía no hay casos</strong>Pegá una captura o un texto con Ctrl+V, o tocá “Nuevo caso”.</div>`;
+    return;
+  }
+  L.innerHTML=rows.map(c=>{
+    const s=ST[c.estado]||ST.pendiente;
+    const desc=c.asunto||(c.detalle||'').split('\n').find(l=>l.trim())||(c.capturas?.length?'(solo capturas)':'Sin descripción');
+    const age=c.estado==='resuelto'?(c.resueltoEl?'resuelto '+ago(c.resueltoEl):''):ago(ageFrom(c));
+    const n=c.capturas?.length||0;
+    return `<button class="row ${s.c}${ui.open===c.id?' sel':''}" data-id="${esc(c.id)}"><span class="s"></span><span><span class="t"><b>${esc(c.empresa||'Sin empresa')}</b><span>${esc(fdate(c.fecha))}</span></span><span class="d">${esc(desc)}</span></span><span class="m"><span class="tag">${s.t}</span><span>${esc(age)}${n?' · '+n+(n>1?' capturas':' captura'):''}</span></span></button>`;
+  }).join('');
+}
+
+/* ---------- editor ---------- */
+const F=['empresa','fecha','asunto','detalle','espera','resolucion'];
+function fill(){
+  const c=cases.get(ui.open);if(!c)return;
+  for(const k of F){const el=$('#f-'+k);if(document.activeElement!==el&&el.value!==(c[k]||''))el.value=c[k]||''}
+  for(const b of $('#seg').children)b.setAttribute('aria-pressed',b.dataset.st===c.estado);
+  $('#fWait').style.display=c.estado==='esperando'?'block':'none';
+  $('#fRes').classList.toggle('on',c.estado==='resuelto');
+  $('#meta').textContent='Creado '+new Date(c.creado).toLocaleDateString('es-AR')+(c.actualizado?' · editado '+new Date(c.actualizado).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'');
+  renderShots();
+}
+function renderShots(){
+  const c=cases.get(ui.open);if(!c)return;
+  const s=(c.capturas||[]).filter(x=>okName(x.file)).map((x,i)=>`<div class="shot"><img data-file="${esc(x.file)}" alt="Captura ${i+1}" data-i="${i}"><button data-rm="${i}" aria-label="Quitar captura ${i+1}">×</button></div>`).join('');
+  const u=Array.from({length:uploading},()=>'<div class="shot up">Guardando…</div>').join('');
+  $('#shots').innerHTML=s+u+'<div class="drop" id="drop" role="button" tabindex="0">Pegá (Ctrl+V), arrastrá o elegí imágenes</div>';
+  for(const img of $('#shots').querySelectorAll('img[data-file]'))showImg(img);
+}
+async function showImg(img){
+  const name=img.dataset.file;
+  if(!urls.has(name)){
+    try{const f=await (await shotsDir.getFileHandle(name)).getFile();urls.set(name,URL.createObjectURL(f))}
+    catch(e){const p=img.parentElement;p.classList.add('up');img.replaceWith(document.createTextNode('Falta el archivo'));return}
+  }
+  img.src=urls.get(name);
+}
+function openCase(id){
+  ui.open=id;$('#main').classList.add('open');$('#del').classList.remove('sure');$('#del').textContent='Eliminar caso';
+  setSave('');fill();render();
+}
+function isBlank(c){return !c.empresa&&!c.asunto&&!c.detalle&&!c.resolucion&&!c.espera&&!(c.capturas||[]).length}
+function closeCase(){
+  const c=cases.get(ui.open);
+  if(c&&isBlank(c))cases.delete(c.id);
+  ui.open=null;$('#main').classList.remove('open');render();
+}
+function nuevo(extra){
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const c={id,empresa:'',fecha:today(),asunto:'',detalle:'',espera:'',estado:'pendiente',resolucion:'',capturas:[],creado:Date.now(),actualizado:Date.now(),resueltoEl:null,...extra};
+  cases.set(id,c);openCase(id);if(!isBlank(c))queue();
+  setTimeout(()=>$('#f-empresa').focus(),30);
+  return id;
+}
+function touch(id){const c=cases.get(id);if(!c)return;c.actualizado=Date.now();queue()}
+
+/* ---------- guardado en la carpeta ---------- */
+async function writeFile(d,name,data){const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(data);await w.close()}
+async function load(){
+  cases.clear();urls.clear();
+  shotsDir=await dir.getDirectoryHandle('capturas',{create:true});
+  let txt=null;
+  try{txt=await (await (await dir.getFileHandle('casos.json')).getFile()).text()}catch(e){return}
+  let arr;
+  try{arr=JSON.parse(txt).casos}catch(e){arr=null}
+  if(!Array.isArray(arr)){
+    await writeFile(dir,'casos-danado-'+Date.now()+'.json',txt).catch(()=>{});
+    note('El archivo casos.json estaba dañado. Guardé una copia en la carpeta y arranqué una lista nueva.');
+    return;
+  }
+  for(const c of arr)if(c&&typeof c.id==='string')cases.set(c.id,{...c,capturas:Array.isArray(c.capturas)?c.capturas:[]});
+  await writeFile(dir,'casos-respaldo.json',txt).catch(()=>{});
+}
+function queue(){if(ui.open)setSave('Guardando…');clearTimeout(saveT);saveT=setTimeout(flush,400)}
+async function flush(){
+  clearTimeout(saveT);saveT=null;
+  if(saving){again=true;return}
+  saving=true;
+  try{
+    const casos=[...cases.values()].filter(c=>!isBlank(c));
+    await writeFile(dir,'casos.json',JSON.stringify({app:'Mis casos',version:1,guardado:new Date().toISOString(),casos},null,2));
+    if(ui.open)setSave('Guardado en tu PC');
+  }catch(e){setSave('No se pudo guardar');toast('No se pudo guardar: '+(e?.message||'error'))}
+  finally{saving=false;if(again){again=false;flush()}}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)flush()});
+addEventListener('beforeunload',e=>{if(saveT||saving){flush();e.preventDefault();e.returnValue=''}});
+async function trash(name){
+  if(!okName(name))return;
+  try{
+    const f=await (await shotsDir.getFileHandle(name)).getFile();
+    const bin=await shotsDir.getDirectoryHandle('borradas',{create:true});
+    await writeFile(bin,name,f);
+    await shotsDir.removeEntry(name);
+  }catch(e){}
+}
+
+/* ---------- capturas ---------- */
+async function addImgs(id,files){
+  for(const f of files){
+    uploading++;if(ui.open===id)renderShots();
+    try{
+      let ext=(f.type.split('/')[1]||'png').toLowerCase().replace('jpeg','jpg');
+      if(!MIME[ext])ext='png';
+      const name=id+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+'.'+ext;
+      await writeFile(shotsDir,name,f);
+      urls.set(name,URL.createObjectURL(f));
+      const c=cases.get(id);if(c){c.capturas=[...(c.capturas||[]),{file:name}];touch(id)}
+    }catch(e){toast('No se pudo guardar la captura: '+(e?.message||'error'))}
+    uploading--;if(ui.open===id)renderShots();render();
+  }
+}
+
+/* ---------- eventos ---------- */
+$('#new').onclick=()=>nuevo();
+$('#close').onclick=closeCase;
+$('#openDir').onclick=()=>pick();
+$('#q').oninput=e=>{ui.q=e.target.value.trim();render()};
+$('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){ui.filter=b.dataset.f;render()}};
+$('#list').onclick=e=>{const r=e.target.closest('[data-id]');if(r)openCase(r.dataset.id)};
+for(const k of F)$('#f-'+k).addEventListener('input',e=>{const c=cases.get(ui.open);if(!c)return;c[k]=e.target.value;touch(c.id);render()});
+$('#seg').onclick=e=>{
+  const b=e.target.closest('[data-st]');const c=cases.get(ui.open);if(!b||!c||c.estado===b.dataset.st)return;
+  c.estado=b.dataset.st;c.resueltoEl=c.estado==='resuelto'?Date.now():null;touch(c.id);fill();render();
+  if(c.estado==='resuelto')$('#f-resolucion').focus();
+  if(c.estado==='esperando')$('#f-espera').focus();
+};
+$('#shots').onclick=e=>{
+  const c=cases.get(ui.open);if(!c)return;
+  const rm=e.target.closest('[data-rm]');
+  if(rm){const list=[...c.capturas];const [s]=list.splice(+rm.dataset.rm,1);c.capturas=list;touch(c.id);renderShots();render();if(s)trash(s.file);return}
+  const im=e.target.closest('img[data-i]');
+  if(im&&im.src){$('#lb img').src=im.src;$('#lb').classList.add('on');return}
+  if(e.target.closest('#drop'))$('#file').click();
+};
+$('#shots').onkeydown=e=>{if(e.target.id==='drop'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#file').click()}};
+$('#file').onchange=e=>{const fl=[...e.target.files];e.target.value='';if(ui.open&&fl.length)addImgs(ui.open,fl)};
+$('#lb').onclick=()=>$('#lb').classList.remove('on');
+$('#del').onclick=e=>{
+  const b=e.currentTarget;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Seguro? Tocá de nuevo';clearTimeout(b.t);b.t=setTimeout(()=>{b.classList.remove('sure');b.textContent='Eliminar caso'},4000);return}
+  const id=ui.open,c=cases.get(id);ui.open=null;$('#main').classList.remove('open');
+  cases.delete(id);queue();render();
+  for(const s of c?.capturas||[])trash(s.file);
+  toast('Caso eliminado (sus capturas quedan en capturas/borradas)');
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if($('#lb').classList.contains('on'))$('#lb').classList.remove('on');else if(ui.open)closeCase()}
+});
+document.addEventListener('paste',e=>{
+  if(!ready)return;
+  const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));
+  const inField=/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'');
+  if(files.length){e.preventDefault();const id=ui.open||nuevo();addImgs(id,files);return}
+  if(!ui.open&&!inField){const t=e.clipboardData?.getData('text/plain');if(t&&t.trim()){e.preventDefault();nuevo({detalle:t.trim()})}}
+});
+document.addEventListener('dragover',e=>{e.preventDefault();$('#drop')?.classList.add('on')});
+document.addEventListener('dragleave',()=>$('#drop')?.classList.remove('on'));
+document.addEventListener('drop',e=>{
+  e.preventDefault();$('#drop')?.classList.remove('on');if(!ready)return;
+  const fl=[...(e.dataTransfer?.files||[])].filter(f=>f.type.startsWith('image/'));
+  if(fl.length){const id=ui.open||nuevo();addImgs(id,fl)}
+});
+
+/* ---------- inicio: elegir carpeta / permiso ---------- */
+function gate(title,text,buttons){
+  $('#gT').textContent=title;$('#gP').textContent=text||'';
+  const g=$('#gB');g.innerHTML='';
+  for(const [label,fn,main] of buttons||[]){const b=document.createElement('button');b.className='btn'+(main?' main':'');b.textContent=label;b.onclick=fn;g.appendChild(b)}
+}
+async function begin(h){
+  dir=h;ready=false;document.body.classList.remove('ready');
+  gate('Cargando tus casos…','');
+  try{await load()}catch(e){gate('No se pudo leer la carpeta','Error: '+(e?.message||'desconocido'),[['Elegir otra carpeta',pick,true]]);return}
+  $('#path').textContent=dir.name;
+  ui.open=null;$('#main').classList.remove('open');
+  ready=true;document.body.classList.add('ready');render();
+}
+async function pick(){
+  try{
+    const h=await showDirectoryPicker({id:'mis-casos',mode:'readwrite',startIn:'documents'});
+    await kvSet('dir',h);begin(h);
+  }catch(e){if(e?.name!=='AbortError')toast('No se pudo usar esa carpeta: '+(e?.message||''))}
+}
+const firstTime=()=>gate('Elegí dónde guardar','Tus casos y capturas se guardan en una carpeta de tu PC. Te recomiendo crear una carpeta nueva, por ejemplo “MisCasos” en Documentos. Solo la elegís esta vez.',[['Elegir carpeta',pick,true]]);
+(async()=>{
+  if(!('showDirectoryPicker' in window)){
+    gate('Abrilo con Chrome o Edge','Este navegador no deja guardar en una carpeta de tu PC. Hacé clic derecho en el archivo › Abrir con › Google Chrome o Microsoft Edge.');
+    return;
+  }
+  const h=await kvGet('dir');
+  if(!h)return firstTime();
+  let p='prompt';
+  try{p=await h.queryPermission({mode:'readwrite'})}catch(e){}
+  if(p==='granted')return begin(h);
+  gate('Continuar con tus casos','Por seguridad, el navegador pide confirmar el acceso a tu carpeta “'+h.name+'”. Elegí “Permitir en cada visita” para que no te lo vuelva a pedir.',[
+    ['Abrir mis casos',async()=>{try{if(await h.requestPermission({mode:'readwrite'})==='granted')begin(h)}catch(e){firstTime()}},true],
+    ['Usar otra carpeta',pick]
+  ]);
+})();
+}
+</script>
+<script>
+{
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  let ev=null;const b=document.getElementById('install');
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.hidden=false});
+  b.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice.catch(()=>{});ev=null;b.hidden=true};
+  addEventListener('appinstalled',()=>{b.hidden=true});
+}
+</script>
+</body>
+</html>
